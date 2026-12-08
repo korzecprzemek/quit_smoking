@@ -34,7 +34,7 @@ function BreathingGame() {
 
     return (
     <>
-        <p className="game-prompt">{phase === "inhale" ? "Breathe in" : "Slowly breathe out"}</p>
+        <p className="game-prompt">{phase === "inhale" ? "Wdech" : "Powoli wydychaj"}</p>
         <div className="breathing-bar">
             <div
                 className="breathing-bar-fill"
@@ -43,7 +43,7 @@ function BreathingGame() {
         </div>
         <section className="breathing-controls">
             <label htmlFor="inhale-tempo">
-                Breathe in: {inhaleSeconds} seconds
+                Wdech: {inhaleSeconds} s
             </label>
             <input
                 id="inhale-tempo"
@@ -54,7 +54,7 @@ function BreathingGame() {
                 onChange={(event) => setInhaleSeconds(Number(event.target.value))}
             />
             <label htmlFor="exhale-tempo">
-                Breathe out: {exhaleSeconds} seconds
+                Wydech: {exhaleSeconds} s
             </label>
             <input
                 id="exhale-tempo"

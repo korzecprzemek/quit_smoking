@@ -4,7 +4,7 @@ import { GAMES } from "../../game-logic/registry";
 function GameMenu({ onSelect }) {
   return (
     <section className="card game-menu">
-      <h2>Take a minute</h2>
+      <h2>Zajmij głowę na minutę</h2>
       {GAMES.map((game) => {
         const Icon = game.icon;
         return (

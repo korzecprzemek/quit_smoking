@@ -14,7 +14,7 @@ function GameShell({
   durationSeconds = GAME_DURATION_SECONDS,
   onComplete,
   onBack,
-  doneLabel = "Back to dashboard",
+  doneLabel = "Wróć do ekranu głównego",
   children,
 }) {
   const [secondsLeft, setSecondsLeft] = useState(durationSeconds);
@@ -53,7 +53,7 @@ function GameShell({
         <header className="game-shell-header">
           <h2>{title}</h2>
           <span className="game-shell-timer">
-            {finished ? "Counted" : `${secondsLeft}s`}
+            {finished ? "Zaliczone" : `${secondsLeft}s`}
           </span>
         </header>
 
@@ -71,7 +71,7 @@ function GameShell({
         {/* Before the minute: leaving doesn't count. Afterwards the side panel takes over. */}
         {!finished && (
           <button type="button" className="btn-secondary" onClick={onBack}>
-            Quit early
+            Zakończ wcześniej
           </button>
         )}
       </section>
@@ -79,7 +79,7 @@ function GameShell({
       {finished && (
         <div className="card game-shell-side" role="status">
           <CircleCheck size={32} aria-hidden="true" />
-          <p>Counted toward today. Keep going if it helps.</p>
+          <p>Zaliczone. Graj dalej, jeśli to pomaga.</p>
           <button type="button" onClick={onBack}>
             {doneLabel}
           </button>

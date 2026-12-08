@@ -1,58 +1,36 @@
-import { Lock } from "lucide-react";
-import {
-  BADGES,
-  getCurrentBadge,
-  getNextBadge,
-} from "../../services/badges";
+import { Award, Lock } from "lucide-react";
+import { Link } from "react-router";
 
-// Presentational: takes the streak, shows the earned badge, the next
-// target, and the whole collection. The list itself is data (services/badges).
-function BadgeCard({ streak }) {
-  const current = getCurrentBadge(streak);
-  const next = getNextBadge(streak);
-  const daysToNext = next ? next.minStreak - streak : 0;
-  const CurrentIcon = current?.icon;
-
+// The most recently earned badges; the full catalogue lives on /badges.
+function BadgeCard({ badges }) {
   return (
     <section className="card badge-card">
-      <h2>Badges</h2>
+      <h2>Odznaki</h2>
 
-      <div className="badge-current">
-        <span className={`badge-icon badge-icon-lg${current ? " is-earned" : ""}`}>
-          {current ? (
-            <CurrentIcon size={32} aria-hidden="true" />
-          ) : (
+      {badges.length === 0 ? (
+        <div className="badge-current">
+          <span className="badge-icon badge-icon-lg">
             <Lock size={28} aria-hidden="true" />
-          )}
-        </span>
-        <div>
-          <strong>{current ? current.label : "No badge yet"}</strong>
-          <p className="muted">
-            {next
-              ? `Next: ${next.label}, ${daysToNext} more ${daysToNext === 1 ? "day" : "days"}`
-              : "You've earned every badge."}
-          </p>
+          </span>
+          <p className="muted">Pierwsza odznaka po dobie bez używki.</p>
         </div>
-      </div>
-
-      <ul className="badge-row">
-        {BADGES.map((badge) => {
-          const Icon = badge.icon;
-          const earned = streak >= badge.minStreak;
-          return (
-            <li key={badge.id}>
-              <span
-                className={`badge-icon${earned ? " is-earned" : ""}`}
-                title={`${badge.label} (${badge.minStreak}-day streak)`}
-                role="img"
-                aria-label={`${badge.label}, ${earned ? "earned" : "locked"}`}
-              >
-                <Icon size={20} aria-hidden="true" />
+      ) : (
+        <ul className="badge-list">
+          {badges.map((badge) => (
+            <li key={`${badge.code}-${badge.substance_id ?? "all"}`}>
+              <span className="badge-icon is-earned">
+                <Award size={20} aria-hidden="true" />
               </span>
+              <div>
+                <strong>{badge.name}</strong>
+                <small className="muted">{badge.description}</small>
+              </div>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      )}
+
+      <Link to="/badges">Zobacz wszystkie odznaki</Link>
     </section>
   );
 }

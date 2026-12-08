@@ -43,7 +43,7 @@ function BubbleGame() {
 
   return (
     <>
-      <p className="muted">Pop the bubbles as they float up. No rush, no score to beat.</p>
+      <p className="muted">Przebijaj bańki, gdy unoszą się do góry. Bez pośpiechu, bez punktacji.</p>
 
       <div className="bubble-field" style={{ height: FIELD_HEIGHT }}>
         {bubbles.map((bubble) => (
@@ -51,7 +51,7 @@ function BubbleGame() {
             key={bubble.id}
             type="button"
             className="bubble"
-            aria-label="Pop bubble"
+            aria-label="Przebij bańkę"
             style={{
               width: bubble.size,
               height: bubble.size,
@@ -67,7 +67,7 @@ function BubbleGame() {
         ))}
       </div>
 
-      <p className="muted">Popped: {popped}</p>
+      <p className="muted">Przebite: {popped}</p>
     </>
   );
 }

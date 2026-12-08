@@ -1,0 +1,4748 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Puffless API",
+    "description": "\nREST API aplikacji **Puffless**, która pomaga rzucić używki (papierosy, vape, snus, alkohol)\ni uczy tego przez grywalizację.\n\n## Jak zacząć\n1. `POST /auth/register`, potem `POST /auth/login` - w odpowiedzi dostajesz tokeny JWT.\n2. Kliknij **Authorize** (u góry po prawej) i zaloguj się e-mailem oraz hasłem\n   (pole `username` = e-mail).\n3. `POST /onboarding` - używki, cel, godzina powiadomień.\n4. `GET /dashboard` - dane ekranu głównego.\n\n## Zasady grywalizacji\n| Aktywność | XP | Dzienny limit |\n|---|---|---|\n| Codzienna deklaracja | +5 | 1 |\n| Wykonana misja dnia | +10 | 3 |\n| Przetrwany głód (SOS) | +15 | 5 |\n| Tydzień abstynencji bez wpadki | +20 | - |\n| Refleksja po wpadce | +5 | 1 |\n\n* **Poziom** rośnie z XP: poziom *n* zaczyna się od `50·n·(n-1)` XP (0, 100, 300, 600, ...).\n* **Passa**: dzień się liczy, gdy złożysz deklarację lub wykonasz misję dnia. **Wpadka passy\n  nie przerywa.** Pominięty dzień chroni *zamrożenie* (kupowane za żetony); bez niego passa\n  przepada, ale przez 24 h można ją **naprawić** wykonaniem 2 misji dnia.\n* **Żetony** dostajesz za odznaki (kamienie milowe) i misje tygodniowe.\n* **Wpadka** zeruje *tylko* licznik abstynencji danej używki - rekord, poziom, odznaki,\n  oszczędności i passa zostają.\n\n## Konwencje\n* Daty i godziny w ISO 8601 z strefą czasową; serwer zwraca UTC.\n* „Dzień” (passa, misje, limity XP) liczony jest w strefie czasowej użytkownika.\n* Błędy mają postać `{\"detail\": \"...\", \"code\": \"...\"}`.\n* Stan zależny od czasu (passa, misje, odznaki) jest aktualizowany leniwie przy zapytaniach,\n  dlatego także niektóre `GET` zapisują dane.\n",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "Autoryzacja"
+        ],
+        "summary": "Rejestracja konta",
+        "description": "Tworzy konto (e-mail + hasło). Hasło jest przechowywane jako hash Argon2.\n\nPo rejestracji zaloguj się (`/auth/login`), a następnie wykonaj `POST /onboarding`.",
+        "operationId": "register_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Adres e-mail jest już zajęty",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Autoryzacja"
+        ],
+        "summary": "Logowanie (JSON)",
+        "description": "Zwraca parę tokenów JWT: krótkotrwały `access_token` i `refresh_token`.",
+        "operationId": "login_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Błędny e-mail lub hasło",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/token": {
+      "post": {
+        "tags": [
+          "Autoryzacja"
+        ],
+        "summary": "Logowanie (formularz OAuth2 dla przycisku Authorize)",
+        "description": "To samo co `/auth/login`, ale w formacie formularza OAuth2.\n\nSłuży przyciskowi **Authorize** w Swaggerze: w polu `username` wpisz adres e-mail.",
+        "operationId": "login_form_auth_token_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_login_form_auth_token_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Błędny e-mail lub hasło",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Autoryzacja"
+        ],
+        "summary": "Odświeżenie tokenów",
+        "operationId": "refresh_auth_refresh_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token odświeżający wygasł lub jest błędny",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "tags": [
+          "Konto"
+        ],
+        "summary": "Moje konto",
+        "operationId": "get_me_users_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Konto"
+        ],
+        "summary": "Usunięcie konta wraz z wszystkimi danymi",
+        "description": "Nieodwracalnie usuwa konto oraz wszystkie powiązane dane (używki, dziennik, XP...).",
+        "operationId": "delete_me_users_me_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Konto"
+        ],
+        "summary": "Zmiana ustawień konta",
+        "description": "Zmienia nazwę, strefę czasową lub godzinę powiadomień (przesłane pola).",
+        "operationId": "update_me_users_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/users/me/password": {
+      "put": {
+        "tags": [
+          "Konto"
+        ],
+        "summary": "Zmiana hasła",
+        "operationId": "change_password_users_me_password_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/onboarding": {
+      "post": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Konfiguracja początkowa",
+        "description": "Jednym zapytaniem zapisuje wybrane używki (data rzucenia, dzienne zużycie, cena, powód),\ngodzinę powiadomień, strefę czasową i opcjonalny cel oszczędnościowy.\n\nKolejne używki lub zmiany robi się przez `/substances`, `/goal` i `PATCH /users/me`.",
+        "operationId": "complete_onboarding_onboarding_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Onboarding został już wykonany",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/substances": {
+      "get": {
+        "tags": [
+          "Używki"
+        ],
+        "summary": "Lista używek",
+        "description": "Używki użytkownika wraz z licznikami: timer abstynencji, rekord, pominięte dawki,\nzaoszczędzone pieniądze.",
+        "operationId": "list_substances_substances_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SubstanceOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Substances Substances Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Używki"
+        ],
+        "summary": "Dodanie używki",
+        "operationId": "create_substance_substances_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubstanceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstanceOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/substances/{substance_id}": {
+      "get": {
+        "tags": [
+          "Używki"
+        ],
+        "summary": "Szczegóły używki",
+        "operationId": "get_substance_substances__substance_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "substance_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Substance Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstanceOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Używki"
+        ],
+        "summary": "Edycja używki",
+        "operationId": "update_substance_substances__substance_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "substance_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Substance Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubstanceUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstanceOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Daty rzucenia nie można zmienić po wpadce",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Używki"
+        ],
+        "summary": "Usunięcie używki",
+        "description": "Usuwa używkę razem z jej wpadkami i odznakami czasowymi. Głody w dzienniku zostają.",
+        "operationId": "delete_substance_substances__substance_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "substance_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Substance Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/substances/{substance_id}/relapses": {
+      "post": {
+        "tags": [
+          "Używki"
+        ],
+        "summary": "Rejestracja wpadki",
+        "description": "Wpadka zeruje **wyłącznie licznik abstynencji tej używki**.\n\nRekord, poziom, XP, odznaki, zaoszczędzone pieniądze i ogólna passa pozostają bez zmian.\nKrótka refleksja (`reflection`) jest nagradzana XP.",
+        "operationId": "register_relapse_substances__substance_id__relapses_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "substance_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Substance Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelapseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelapseResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Powiązany głód jest już zamknięty",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Nieprawidłowy moment wpadki",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Używki"
+        ],
+        "summary": "Historia wpadek używki",
+        "operationId": "list_relapses_substances__substance_id__relapses_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "substance_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Substance Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RelapseOut"
+                  },
+                  "title": "Response List Relapses Substances  Substance Id  Relapses Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/relapses/{relapse_id}": {
+      "patch": {
+        "tags": [
+          "Używki"
+        ],
+        "summary": "Dodanie lub zmiana refleksji po wpadce",
+        "description": "Refleksję można dopisać później. XP za refleksję przyznawane jest tylko raz na wpadkę.",
+        "operationId": "update_reflection_relapses__relapse_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "relapse_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Relapse Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelapseUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelapseResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goal": {
+      "get": {
+        "tags": [
+          "Cel oszczędnościowy"
+        ],
+        "summary": "Aktualny cel oszczędnościowy",
+        "description": "Zwraca ostatnio ustawiony cel (także osiągnięty) wraz z postępem do paska.",
+        "operationId": "get_goal_goal_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Cel oszczędnościowy"
+        ],
+        "summary": "Ustawienie lub zmiana celu",
+        "description": "Zmienia trwający cel albo zakłada nowy (gdy poprzedni został osiągnięty).\n\nPostęp liczy się od momentu założenia celu: zaoszczędzone wcześniej pieniądze go nie zasilają.",
+        "operationId": "put_goal_goal_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Cel oszczędnościowy"
+        ],
+        "summary": "Usunięcie celu",
+        "operationId": "delete_goal_goal_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "tags": [
+          "Ekran główny"
+        ],
+        "summary": "Dane ekranu głównego",
+        "description": "Timery na żywo (`stats.abstinence_started_at` + `now`), oszczędności, pominięte dawki,\ncel oszczędnościowy, passa, poziom, żetony i status dnia - w jednej odpowiedzi.\n\nZapytanie przy okazji aktualizuje stan zależny od czasu (passa, misje dnia, odznaki).",
+        "operationId": "get_dashboard_dashboard_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/cravings": {
+      "post": {
+        "tags": [
+          "SOS i dziennik głodów"
+        ],
+        "summary": "Przycisk SOS: start głodu",
+        "description": "Użytkownik ocenia siłę zachcianki (1-10) i wskazuje wyzwalacz.\n\nOdpowiedź zawiera **powód rzucenia** do wyświetlenia oraz **ćwiczenie** do wykonania.\nGdy głód minie, zgłoś to przez `POST /cravings/{id}/survive` (+XP, wpis do dziennika);\njeśli skończył się wpadką, użyj `POST /substances/{id}/relapses` z `craving_id`.",
+        "operationId": "start_craving_cravings_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CravingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CravingStartOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "SOS i dziennik głodów"
+        ],
+        "summary": "Dziennik głodów",
+        "description": "Prywatny dziennik: widzi go wyłącznie właściciel. Od najnowszych.",
+        "operationId": "list_cravings_cravings_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CravingStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "substance_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Substance Id"
+            }
+          },
+          {
+            "name": "from_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Od dnia (w strefie użytkownika), włącznie",
+              "title": "From Date"
+            },
+            "description": "Od dnia (w strefie użytkownika), włącznie"
+          },
+          {
+            "name": "to_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Do dnia (w strefie użytkownika), włącznie",
+              "title": "To Date"
+            },
+            "description": "Do dnia (w strefie użytkownika), włącznie"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_CravingOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cravings/{craving_id}/survive": {
+      "post": {
+        "tags": [
+          "SOS i dziennik głodów"
+        ],
+        "summary": "Głód przetrwany",
+        "description": "+15 XP (do 5 razy dziennie), wpis w prywatnym dzienniku i postęp misji tygodniowej.",
+        "operationId": "survive_craving_cravings__craving_id__survive_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "craving_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Craving Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CravingSurviveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CravingSurviveResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Głód jest już zamknięty",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cravings/{craving_id}": {
+      "get": {
+        "tags": [
+          "SOS i dziennik głodów"
+        ],
+        "summary": "Wpis w dzienniku",
+        "operationId": "get_craving_cravings__craving_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "craving_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Craving Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CravingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "SOS i dziennik głodów"
+        ],
+        "summary": "Edycja notatki w dzienniku",
+        "operationId": "update_craving_note_cravings__craving_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "craving_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Craving Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CravingNoteUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CravingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/missions/today": {
+      "get": {
+        "tags": [
+          "Misje"
+        ],
+        "summary": "Dzień z aplikacją: misje na dziś",
+        "description": "Przy pierwszym zapytaniu w danym dniu losuje 3 misje z katalogu i zapisuje je użytkownikowi;\nkolejne zapytania zwracają te same. Wykonanie misji: +10 XP (limit 3 dziennie).",
+        "operationId": "today_missions_missions_today_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyMissionsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/missions/weekly": {
+      "get": {
+        "tags": [
+          "Misje"
+        ],
+        "summary": "Misje tygodniowe (nagroda: żetony)",
+        "description": "Postęp liczy się sam (np. przetrwane głody, wykonane misje). Po osiągnięciu celu\nmisja kończy się automatycznie i wypłaca żetony.",
+        "operationId": "weekly_missions_missions_weekly_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyMissionsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/missions/{mission_id}/complete": {
+      "post": {
+        "tags": [
+          "Misje"
+        ],
+        "summary": "Wykonanie misji dnia",
+        "description": "Zalicza misję dnia: XP, dzień do passy, postęp misji tygodniowych, a przy utraconej\npassie - postęp naprawy (po 2 misjach tego samego dnia passa wraca).",
+        "operationId": "complete_mission_missions__mission_id__complete_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionCompleteResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zasób nie istnieje lub należy do kogoś innego",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Misja wykonana, z innego dnia albo nie do ręcznego zaliczenia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/declarations": {
+      "post": {
+        "tags": [
+          "Grywalizacja"
+        ],
+        "summary": "Codzienna deklaracja",
+        "description": "„Dziś nie sięgam po używkę”. Daje +5 XP i zalicza dzień do passy. Raz dziennie.",
+        "operationId": "declare_today_declarations_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclarationResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Dzisiejsza deklaracja już złożona",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/declarations/today": {
+      "get": {
+        "tags": [
+          "Grywalizacja"
+        ],
+        "summary": "Czy dziś złożono deklarację",
+        "operationId": "declaration_status_declarations_today_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclarationStatusOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/streak": {
+      "get": {
+        "tags": [
+          "Grywalizacja"
+        ],
+        "summary": "Passa (seria)",
+        "description": "Bieżąca i najlepsza passa, zamrożenia oraz możliwość naprawy utraconej passy.\n\nDzień zalicza się po złożeniu deklaracji lub wykonaniu misji dnia. Wpadka passy nie przerywa.",
+        "operationId": "get_streak_streak_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreakStatusOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/streak/freezes": {
+      "post": {
+        "tags": [
+          "Grywalizacja"
+        ],
+        "summary": "Zakup zamrożenia passy za żetony",
+        "description": "Zamrożenie chroni passę, gdy zapomnisz o aktywności: zużywa się automatycznie\nza każdy pominięty dzień (bez fizycznej wpadki).",
+        "operationId": "buy_freeze_streak_freezes_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreakStatusOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Za mało żetonów (`insufficient_tokens`) lub osiągnięto limit (`freeze_limit_reached`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/progress": {
+      "get": {
+        "tags": [
+          "Grywalizacja"
+        ],
+        "summary": "Poziom, XP i żetony",
+        "description": "Poziom i XP oraz tabela zasad przyznawania XP (kwoty i dzienne limity).",
+        "operationId": "get_progress_progress_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/progress/xp-events": {
+      "get": {
+        "tags": [
+          "Grywalizacja"
+        ],
+        "summary": "Historia XP",
+        "operationId": "xp_history_progress_xp_events_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_XpEventOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/progress/token-transactions": {
+      "get": {
+        "tags": [
+          "Grywalizacja"
+        ],
+        "summary": "Historia żetonów",
+        "operationId": "token_history_progress_token_transactions_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_TokenTransactionOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/badges": {
+      "get": {
+        "tags": [
+          "Grywalizacja"
+        ],
+        "summary": "Odznaki: katalog i zdobyte",
+        "description": "Pełny katalog odznak ze statusem. Odznaki czasowe są osobne dla każdej używki.\nOdznaki przyznawane są automatycznie; ich zdobycie wypłaca żetony.",
+        "operationId": "list_badges_badges_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BadgeStatusOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Badges Badges Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/summaries/weekly": {
+      "get": {
+        "tags": [
+          "Podsumowania"
+        ],
+        "summary": "Podsumowanie tygodnia",
+        "description": "Przetrwane głody, zaoszczędzone pieniądze, najczęstszy wyzwalacz i inne liczby z tygodnia\n(poniedziałek-niedziela w strefie użytkownika) wraz z porównaniem do tygodnia wcześniejszego.\nPoliczone na bieżąco z danych źródłowych.",
+        "operationId": "weekly_summary_summaries_weekly_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Poniedziałek wybranego tygodnia. Domyślnie ostatni zakończony tydzień.",
+              "examples": [
+                "2026-11-16"
+              ],
+              "title": "Week Start"
+            },
+            "description": "Poniedziałek wybranego tygodnia. Domyślnie ostatni zakończony tydzień."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklySummaryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "week_start nie jest poniedziałkiem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Stan serwisu i bazy danych",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BadgeCategory": {
+        "type": "string",
+        "enum": [
+          "abstinence",
+          "savings",
+          "streak",
+          "cravings"
+        ],
+        "title": "BadgeCategory"
+      },
+      "BadgeEarnedOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "category": {
+            "$ref": "#/components/schemas/BadgeCategory"
+          },
+          "substance_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substance Id"
+          },
+          "token_reward": {
+            "type": "integer",
+            "title": "Token Reward"
+          },
+          "earned_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Earned At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "description",
+          "category",
+          "substance_id",
+          "token_reward",
+          "earned_at"
+        ],
+        "title": "BadgeEarnedOut"
+      },
+      "BadgeStatusOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "category": {
+            "$ref": "#/components/schemas/BadgeCategory"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "threshold": {
+            "type": "number",
+            "title": "Threshold",
+            "description": "Próg: sekundy (czas), zł (oszczędności), dni (passa) lub liczba (głody)"
+          },
+          "token_reward": {
+            "type": "integer",
+            "title": "Token Reward"
+          },
+          "substance_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substance Id",
+            "description": "Dla odznak czasowych: używka, której dotyczą (po jednej odznace na używkę)"
+          },
+          "earned": {
+            "type": "boolean",
+            "title": "Earned"
+          },
+          "earned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earned At"
+          },
+          "current_value": {
+            "type": "number",
+            "title": "Current Value",
+            "description": "Aktualna wartość do porównania z progiem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "category",
+          "name",
+          "description",
+          "threshold",
+          "token_reward",
+          "substance_id",
+          "earned",
+          "earned_at",
+          "current_value"
+        ],
+        "title": "BadgeStatusOut"
+      },
+      "Body_login_form_auth_token_post": {
+        "properties": {
+          "grant_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^password$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grant Type"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "title": "Password"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope",
+            "default": ""
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "format": "password",
+            "title": "Client Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "Body_login_form_auth_token_post"
+      },
+      "CravingIn": {
+        "properties": {
+          "substance_id": {
+            "type": "integer",
+            "title": "Substance Id",
+            "description": "Używka, na którą jest głód"
+          },
+          "intensity": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Intensity",
+            "description": "Siła zachcianki: 1 (słaba) - 10 (nie do zniesienia)"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trigger"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wyzwalacz"
+          },
+          "trigger_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger Note",
+            "description": "Własny opis wyzwalacza"
+          }
+        },
+        "type": "object",
+        "required": [
+          "substance_id",
+          "intensity"
+        ],
+        "title": "CravingIn",
+        "examples": [
+          {
+            "intensity": 8,
+            "substance_id": 1,
+            "trigger": "stress"
+          }
+        ]
+      },
+      "CravingNoteUpdate": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "title": "CravingNoteUpdate"
+      },
+      "CravingOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "substance_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substance Id"
+          },
+          "intensity": {
+            "type": "integer",
+            "title": "Intensity"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trigger_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger Note"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CravingStatus"
+          },
+          "exercise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionDefinitionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ćwiczenie podpowiedziane przez SOS"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Prywatna notatka w dzienniku"
+          },
+          "xp_awarded": {
+            "type": "integer",
+            "title": "Xp Awarded"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "substance_id",
+          "intensity",
+          "trigger",
+          "trigger_note",
+          "status",
+          "exercise",
+          "note",
+          "xp_awarded",
+          "started_at",
+          "resolved_at"
+        ],
+        "title": "CravingOut"
+      },
+      "CravingStartOut": {
+        "properties": {
+          "craving": {
+            "$ref": "#/components/schemas/CravingOut"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Powód rzucenia użytkownika - do wyświetlenia na ekranie SOS"
+          },
+          "abstinence_seconds": {
+            "type": "integer",
+            "title": "Abstinence Seconds",
+            "description": "Ile już trwa abstynencja (motywacja)"
+          },
+          "exercise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionDefinitionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "craving",
+          "reason",
+          "abstinence_seconds",
+          "exercise"
+        ],
+        "title": "CravingStartOut"
+      },
+      "CravingStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "survived",
+          "relapsed"
+        ],
+        "title": "CravingStatus"
+      },
+      "CravingSurviveIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Prywatna notatka do dziennika"
+          }
+        },
+        "type": "object",
+        "title": "CravingSurviveIn"
+      },
+      "CravingSurviveResult": {
+        "properties": {
+          "craving": {
+            "$ref": "#/components/schemas/CravingOut"
+          },
+          "reward": {
+            "$ref": "#/components/schemas/RewardOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "craving",
+          "reward"
+        ],
+        "title": "CravingSurviveResult"
+      },
+      "DailyMissionsOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UserMissionOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "completed_count": {
+            "type": "integer",
+            "title": "Completed Count"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "items",
+          "completed_count",
+          "total_count"
+        ],
+        "title": "DailyMissionsOut"
+      },
+      "DashboardOut": {
+        "properties": {
+          "now": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Now",
+            "description": "Czas serwera - do synchronizacji timerów na żywo"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "level": {
+            "$ref": "#/components/schemas/LevelOut"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "streak": {
+            "$ref": "#/components/schemas/StreakStatusOut"
+          },
+          "substances": {
+            "items": {
+              "$ref": "#/components/schemas/SubstanceOut"
+            },
+            "type": "array",
+            "title": "Substances"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "today": {
+            "$ref": "#/components/schemas/TodayOut"
+          },
+          "recent_badges": {
+            "items": {
+              "$ref": "#/components/schemas/BadgeEarnedOut"
+            },
+            "type": "array",
+            "title": "Recent Badges"
+          }
+        },
+        "type": "object",
+        "required": [
+          "now",
+          "display_name",
+          "level",
+          "tokens",
+          "streak",
+          "substances",
+          "totals",
+          "goal",
+          "today",
+          "recent_badges"
+        ],
+        "title": "DashboardOut",
+        "description": "Wszystko, czego potrzebuje ekran główny, w jednym zapytaniu."
+      },
+      "DeclarationOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "created_at"
+        ],
+        "title": "DeclarationOut"
+      },
+      "DeclarationResult": {
+        "properties": {
+          "declaration": {
+            "$ref": "#/components/schemas/DeclarationOut"
+          },
+          "reward": {
+            "$ref": "#/components/schemas/RewardOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "declaration",
+          "reward"
+        ],
+        "title": "DeclarationResult"
+      },
+      "DeclarationStatusOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "declared": {
+            "type": "boolean",
+            "title": "Declared"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "declared"
+        ],
+        "title": "DeclarationStatusOut"
+      },
+      "ErrorOut": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "Czytelny opis błędu",
+            "examples": [
+              "Nie znaleziono: głód"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Stały kod błędu do obsługi w UI",
+            "examples": [
+              "not_found"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "ErrorOut",
+        "description": "Błąd biznesowy lub autoryzacji."
+      },
+      "GoalIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Na co oszczędzasz"
+          },
+          "target_amount": {
+            "type": "number",
+            "maximum": 10000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Target Amount",
+            "description": "Kwota celu (zł)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "target_amount"
+        ],
+        "title": "GoalIn",
+        "examples": [
+          {
+            "name": "Słuchawki",
+            "target_amount": 400
+          }
+        ]
+      },
+      "GoalOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "target_amount": {
+            "type": "number",
+            "title": "Target Amount"
+          },
+          "saved_amount": {
+            "type": "number",
+            "title": "Saved Amount",
+            "description": "Odłożone od ustawienia celu (zł)"
+          },
+          "remaining_amount": {
+            "type": "number",
+            "title": "Remaining Amount"
+          },
+          "progress_percent": {
+            "type": "number",
+            "title": "Progress Percent",
+            "description": "0-100, do paska postępu"
+          },
+          "achieved": {
+            "type": "boolean",
+            "title": "Achieved"
+          },
+          "achieved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achieved At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "target_amount",
+          "saved_amount",
+          "remaining_amount",
+          "progress_percent",
+          "achieved",
+          "achieved_at",
+          "created_at"
+        ],
+        "title": "GoalOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LevelOut": {
+        "properties": {
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "xp": {
+            "type": "integer",
+            "title": "Xp",
+            "description": "Łączna liczba punktów XP"
+          },
+          "level_start_xp": {
+            "type": "integer",
+            "title": "Level Start Xp",
+            "description": "XP, od którego zaczyna się obecny poziom"
+          },
+          "next_level_xp": {
+            "type": "integer",
+            "title": "Next Level Xp",
+            "description": "XP potrzebne do kolejnego poziomu"
+          },
+          "xp_into_level": {
+            "type": "integer",
+            "title": "Xp Into Level"
+          },
+          "xp_to_next": {
+            "type": "integer",
+            "title": "Xp To Next"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "xp",
+          "level_start_xp",
+          "next_level_xp",
+          "xp_into_level",
+          "xp_to_next"
+        ],
+        "title": "LevelOut"
+      },
+      "LoginIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginIn",
+        "examples": [
+          {
+            "email": "anna@example.com",
+            "password": "mocneHaslo123"
+          }
+        ]
+      },
+      "MissionCompleteResult": {
+        "properties": {
+          "mission": {
+            "$ref": "#/components/schemas/UserMissionOut"
+          },
+          "reward": {
+            "$ref": "#/components/schemas/RewardOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mission",
+          "reward"
+        ],
+        "title": "MissionCompleteResult"
+      },
+      "MissionDefinitionOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MissionKind"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "examples": [
+              "breathing",
+              "movement",
+              "mindfulness"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "xp_reward": {
+            "type": "integer",
+            "title": "Xp Reward"
+          },
+          "token_reward": {
+            "type": "integer",
+            "title": "Token Reward"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "kind",
+          "category",
+          "title",
+          "description",
+          "duration_minutes",
+          "xp_reward",
+          "token_reward"
+        ],
+        "title": "MissionDefinitionOut"
+      },
+      "MissionKind": {
+        "type": "string",
+        "enum": [
+          "daily",
+          "weekly",
+          "sos"
+        ],
+        "title": "MissionKind"
+      },
+      "MissionStatus": {
+        "type": "string",
+        "enum": [
+          "assigned",
+          "completed"
+        ],
+        "title": "MissionStatus"
+      },
+      "OnboardingIn": {
+        "properties": {
+          "substances": {
+            "items": {
+              "$ref": "#/components/schemas/SubstanceCreate"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Substances",
+            "description": "Wybrane używki z konfiguracją początkową"
+          },
+          "notification_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notification Time",
+            "examples": [
+              "20:00"
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "Europe/Warsaw",
+            "examples": [
+              "Europe/Warsaw"
+            ]
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "savings_goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opcjonalny cel oszczędnościowy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "substances"
+        ],
+        "title": "OnboardingIn",
+        "examples": [
+          {
+            "notification_time": "20:00",
+            "savings_goal": {
+              "name": "Słuchawki",
+              "target_amount": 400
+            },
+            "substances": [
+              {
+                "daily_use": 15,
+                "quit_at": "2026-11-24T08:00:00+01:00",
+                "reason": "Zdrowie i kondycja",
+                "type": "cigarettes",
+                "unit_price": 1.25
+              }
+            ],
+            "timezone": "Europe/Warsaw"
+          }
+        ]
+      },
+      "OnboardingOut": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/UserOut"
+          },
+          "substance_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Substance Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "substance_ids"
+        ],
+        "title": "OnboardingOut"
+      },
+      "Page_CravingOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CravingOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Liczba wszystkich pasujących rekordów"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[CravingOut]"
+      },
+      "Page_TokenTransactionOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TokenTransactionOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Liczba wszystkich pasujących rekordów"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[TokenTransactionOut]"
+      },
+      "Page_XpEventOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/XpEventOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Liczba wszystkich pasujących rekordów"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[XpEventOut]"
+      },
+      "PasswordChange": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Current Password"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChange"
+      },
+      "ProgressOut": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/LevelOut"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "xp_rules": {
+            "items": {
+              "$ref": "#/components/schemas/XpRuleOut"
+            },
+            "type": "array",
+            "title": "Xp Rules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "tokens",
+          "xp_rules"
+        ],
+        "title": "ProgressOut"
+      },
+      "RefreshIn": {
+        "properties": {
+          "refresh_token": {
+            "type": "string",
+            "title": "Refresh Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "refresh_token"
+        ],
+        "title": "RefreshIn"
+      },
+      "RegisterIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email",
+            "description": "Adres e-mail (login). Wielkość liter nie ma znaczenia."
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "description": "Hasło, minimum 8 znaków"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name",
+            "description": "Wyświetlana nazwa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "RegisterIn",
+        "examples": [
+          {
+            "display_name": "Anna",
+            "email": "anna@example.com",
+            "password": "mocneHaslo123"
+          }
+        ]
+      },
+      "RelapseIn": {
+        "properties": {
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At",
+            "description": "Kiedy to się stało; domyślnie teraz (nie może być w przyszłości)"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reflection": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reflection",
+            "description": "Krótka refleksja - nagradzana XP (+5, raz dziennie)"
+          },
+          "craving_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Craving Id",
+            "description": "Aktywny głód (SOS), który zakończył się wpadką"
+          }
+        },
+        "type": "object",
+        "title": "RelapseIn",
+        "examples": [
+          {
+            "reflection": "Ciężki dzień w pracy, sięgnąłem z nawyku.",
+            "trigger": "stress"
+          }
+        ]
+      },
+      "RelapseOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "substance_id": {
+            "type": "integer",
+            "title": "Substance Id"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "abstinence_seconds": {
+            "type": "integer",
+            "title": "Abstinence Seconds",
+            "description": "Ile trwała abstynencja zakończona tą wpadką"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reflection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reflection"
+          },
+          "craving_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Craving Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "substance_id",
+          "occurred_at",
+          "abstinence_seconds",
+          "trigger",
+          "reflection",
+          "craving_id",
+          "created_at"
+        ],
+        "title": "RelapseOut"
+      },
+      "RelapseResult": {
+        "properties": {
+          "relapse": {
+            "$ref": "#/components/schemas/RelapseOut"
+          },
+          "substance": {
+            "$ref": "#/components/schemas/SubstanceOut",
+            "description": "Używka po wyzerowaniu licznika"
+          },
+          "reward": {
+            "$ref": "#/components/schemas/RewardOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "relapse",
+          "substance",
+          "reward"
+        ],
+        "title": "RelapseResult"
+      },
+      "RelapseUpdate": {
+        "properties": {
+          "reflection": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Reflection"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reflection"
+        ],
+        "title": "RelapseUpdate"
+      },
+      "RepairOut": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "Czy utraconą passę można jeszcze naprawić"
+          },
+          "lost_streak": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost Streak",
+            "description": "Długość utraconej passy"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline",
+            "description": "Do kiedy można naprawić (24 h od utraty)"
+          },
+          "missions_completed_today": {
+            "type": "integer",
+            "title": "Missions Completed Today"
+          },
+          "missions_required": {
+            "type": "integer",
+            "title": "Missions Required",
+            "description": "Ile misji dnia trzeba wykonać ('podwójna misja')"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "lost_streak",
+          "deadline",
+          "missions_completed_today",
+          "missions_required"
+        ],
+        "title": "RepairOut"
+      },
+      "RewardOut": {
+        "properties": {
+          "xp_awarded": {
+            "type": "integer",
+            "title": "Xp Awarded",
+            "description": "0, jeśli osiągnięto dzienny limit XP dla tej aktywności"
+          },
+          "tokens_awarded": {
+            "type": "integer",
+            "title": "Tokens Awarded"
+          },
+          "level": {
+            "$ref": "#/components/schemas/LevelOut"
+          },
+          "leveled_up": {
+            "type": "boolean",
+            "title": "Leveled Up"
+          },
+          "new_badges": {
+            "items": {
+              "$ref": "#/components/schemas/BadgeEarnedOut"
+            },
+            "type": "array",
+            "title": "New Badges"
+          },
+          "streak": {
+            "$ref": "#/components/schemas/StreakStatusOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "xp_awarded",
+          "tokens_awarded",
+          "level",
+          "leveled_up",
+          "new_badges",
+          "streak"
+        ],
+        "title": "RewardOut",
+        "description": "Co użytkownik zyskał dzięki tej akcji."
+      },
+      "StreakEventKind": {
+        "type": "string",
+        "enum": [
+          "freeze_bought",
+          "freeze_used",
+          "broken",
+          "repaired"
+        ],
+        "title": "StreakEventKind"
+      },
+      "StreakEventOut": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/StreakEventKind"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "day",
+          "value",
+          "created_at"
+        ],
+        "title": "StreakEventOut"
+      },
+      "StreakStatusOut": {
+        "properties": {
+          "current": {
+            "type": "integer",
+            "title": "Current",
+            "description": "Bieżąca passa (dni)"
+          },
+          "best": {
+            "type": "integer",
+            "title": "Best",
+            "description": "Najdłuższa passa"
+          },
+          "active_today": {
+            "type": "boolean",
+            "title": "Active Today",
+            "description": "Czy dziś już zaliczono dzień"
+          },
+          "last_active_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Active On"
+          },
+          "freezes": {
+            "type": "integer",
+            "title": "Freezes",
+            "description": "Posiadane zamrożenia passy"
+          },
+          "max_freezes": {
+            "type": "integer",
+            "title": "Max Freezes"
+          },
+          "freeze_price_tokens": {
+            "type": "integer",
+            "title": "Freeze Price Tokens"
+          },
+          "repair": {
+            "$ref": "#/components/schemas/RepairOut"
+          },
+          "recent_events": {
+            "items": {
+              "$ref": "#/components/schemas/StreakEventOut"
+            },
+            "type": "array",
+            "title": "Recent Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current",
+          "best",
+          "active_today",
+          "last_active_on",
+          "freezes",
+          "max_freezes",
+          "freeze_price_tokens",
+          "repair",
+          "recent_events"
+        ],
+        "title": "StreakStatusOut"
+      },
+      "SubstanceCreate": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/SubstanceType",
+            "description": "Rodzaj używki"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Własna nazwa (np. 'Marlboro'). Domyślnie nazwa wynikająca z typu."
+          },
+          "quit_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Quit At",
+            "description": "Data i godzina rzucenia ze strefą czasową (ISO 8601). Może być w przyszłości."
+          },
+          "daily_use": {
+            "type": "number",
+            "maximum": 1000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Daily Use",
+            "description": "Dzienne zużycie przed rzuceniem (dawki)"
+          },
+          "unit_price": {
+            "type": "number",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Unit Price",
+            "description": "Cena JEDNEJ dawki w zł (np. cena paczki / liczba papierosów w paczce)"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Powód rzucenia"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "quit_at",
+          "daily_use",
+          "unit_price",
+          "reason"
+        ],
+        "title": "SubstanceCreate",
+        "examples": [
+          {
+            "daily_use": 15,
+            "name": "Papierosy",
+            "quit_at": "2026-11-24T08:00:00+01:00",
+            "reason": "Chcę biegać bez zadyszki",
+            "type": "cigarettes",
+            "unit_price": 1.25
+          }
+        ]
+      },
+      "SubstanceOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SubstanceType"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "quit_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Quit At"
+          },
+          "daily_use": {
+            "type": "number",
+            "title": "Daily Use"
+          },
+          "unit_price": {
+            "type": "number",
+            "title": "Unit Price"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/SubstanceStatsOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "reason",
+          "quit_at",
+          "daily_use",
+          "unit_price",
+          "created_at",
+          "stats"
+        ],
+        "title": "SubstanceOut"
+      },
+      "SubstanceStatsOut": {
+        "properties": {
+          "abstinence_started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Abstinence Started At",
+            "description": "Początek bieżącej abstynencji - od tego momentu liczy się timer na żywo"
+          },
+          "abstinence_seconds": {
+            "type": "integer",
+            "title": "Abstinence Seconds",
+            "description": "Długość bieżącej abstynencji (0 przed datą rzucenia)"
+          },
+          "record_seconds": {
+            "type": "integer",
+            "title": "Record Seconds",
+            "description": "Rekord najdłuższej abstynencji; wpadka go nie zeruje"
+          },
+          "total_abstinent_seconds": {
+            "type": "integer",
+            "title": "Total Abstinent Seconds",
+            "description": "Suma wszystkich okresów abstynencji"
+          },
+          "doses_avoided": {
+            "type": "integer",
+            "title": "Doses Avoided",
+            "description": "Pominięte dawki (np. niezapalone papierosy)"
+          },
+          "money_saved": {
+            "type": "number",
+            "title": "Money Saved",
+            "description": "Zaoszczędzone pieniądze (zł)"
+          },
+          "weeks_survived": {
+            "type": "integer",
+            "title": "Weeks Survived",
+            "description": "Pełne tygodnie bieżącej abstynencji"
+          },
+          "relapse_count": {
+            "type": "integer",
+            "title": "Relapse Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "abstinence_started_at",
+          "abstinence_seconds",
+          "record_seconds",
+          "total_abstinent_seconds",
+          "doses_avoided",
+          "money_saved",
+          "weeks_survived",
+          "relapse_count"
+        ],
+        "title": "SubstanceStatsOut"
+      },
+      "SubstanceType": {
+        "type": "string",
+        "enum": [
+          "cigarettes",
+          "vape",
+          "snus",
+          "alcohol",
+          "other"
+        ],
+        "title": "SubstanceType"
+      },
+      "SubstanceUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "quit_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quit At",
+            "description": "Tylko dopóki nie zarejestrowano wpadki"
+          },
+          "daily_use": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Use"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "SubstanceUpdate"
+      },
+      "TodayOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "declared": {
+            "type": "boolean",
+            "title": "Declared",
+            "description": "Czy złożono dziś deklarację"
+          },
+          "missions_completed": {
+            "type": "integer",
+            "title": "Missions Completed"
+          },
+          "missions_total": {
+            "type": "integer",
+            "title": "Missions Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "declared",
+          "missions_completed",
+          "missions_total"
+        ],
+        "title": "TodayOut"
+      },
+      "TokenPair": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "Wysyłany w nagłówku `Authorization: Bearer ...`"
+          },
+          "refresh_token": {
+            "type": "string",
+            "title": "Refresh Token",
+            "description": "Służy tylko do `POST /auth/refresh`"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "Ważność access tokenu w sekundach"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "refresh_token",
+          "expires_in"
+        ],
+        "title": "TokenPair"
+      },
+      "TokenTransactionOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "Dodatnia: zdobyte, ujemna: wydane"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "amount",
+          "reason",
+          "created_at"
+        ],
+        "title": "TokenTransactionOut"
+      },
+      "TotalsOut": {
+        "properties": {
+          "money_saved": {
+            "type": "number",
+            "title": "Money Saved"
+          },
+          "doses_avoided": {
+            "type": "integer",
+            "title": "Doses Avoided"
+          },
+          "cravings_survived": {
+            "type": "integer",
+            "title": "Cravings Survived"
+          },
+          "relapses": {
+            "type": "integer",
+            "title": "Relapses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "money_saved",
+          "doses_avoided",
+          "cravings_survived",
+          "relapses"
+        ],
+        "title": "TotalsOut"
+      },
+      "Trigger": {
+        "type": "string",
+        "enum": [
+          "stress",
+          "boredom",
+          "social",
+          "alcohol",
+          "coffee",
+          "after_meal",
+          "emotions",
+          "work_break",
+          "habit",
+          "other"
+        ],
+        "title": "Trigger"
+      },
+      "UserMissionOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MissionKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MissionStatus"
+          },
+          "progress": {
+            "type": "integer",
+            "title": "Progress",
+            "description": "Postęp (misje tygodniowe liczą się automatycznie)"
+          },
+          "target": {
+            "type": "integer",
+            "title": "Target"
+          },
+          "period_key": {
+            "type": "string",
+            "title": "Period Key",
+            "description": "Dzień (dzienne) lub poniedziałek tygodnia (tygodniowe)"
+          },
+          "xp_awarded": {
+            "type": "integer",
+            "title": "Xp Awarded"
+          },
+          "tokens_awarded": {
+            "type": "integer",
+            "title": "Tokens Awarded"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "mission": {
+            "$ref": "#/components/schemas/MissionDefinitionOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "progress",
+          "target",
+          "period_key",
+          "xp_awarded",
+          "tokens_awarded",
+          "completed_at",
+          "mission"
+        ],
+        "title": "UserMissionOut"
+      },
+      "UserOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "Strefa IANA; wyznacza początek 'dnia' dla passy i misji"
+          },
+          "notification_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notification Time",
+            "description": "Godzina powiadomień (HH:MM)"
+          },
+          "onboarding_completed": {
+            "type": "boolean",
+            "title": "Onboarding Completed",
+            "description": "Czy użytkownik przeszedł onboarding"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "timezone",
+          "notification_time",
+          "onboarding_completed",
+          "created_at"
+        ],
+        "title": "UserOut"
+      },
+      "UserUpdate": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "examples": [
+              "Europe/Warsaw"
+            ]
+          },
+          "notification_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notification Time",
+            "examples": [
+              "20:00"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "UserUpdate"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WeekChange": {
+        "properties": {
+          "cravings_survived": {
+            "type": "integer",
+            "title": "Cravings Survived"
+          },
+          "cravings_total": {
+            "type": "integer",
+            "title": "Cravings Total"
+          },
+          "relapses": {
+            "type": "integer",
+            "title": "Relapses"
+          },
+          "money_saved": {
+            "type": "number",
+            "title": "Money Saved"
+          },
+          "doses_avoided": {
+            "type": "integer",
+            "title": "Doses Avoided"
+          },
+          "missions_completed": {
+            "type": "integer",
+            "title": "Missions Completed"
+          },
+          "declarations": {
+            "type": "integer",
+            "title": "Declarations"
+          },
+          "xp_gained": {
+            "type": "integer",
+            "title": "Xp Gained"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cravings_survived",
+          "cravings_total",
+          "relapses",
+          "money_saved",
+          "doses_avoided",
+          "missions_completed",
+          "declarations",
+          "xp_gained"
+        ],
+        "title": "WeekChange",
+        "description": "Różnica względem poprzedniego tygodnia (dodatnia = więcej niż tydzień wcześniej)."
+      },
+      "WeekMetrics": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start",
+            "description": "Poniedziałek"
+          },
+          "week_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Week End",
+            "description": "Niedziela"
+          },
+          "cravings_survived": {
+            "type": "integer",
+            "title": "Cravings Survived",
+            "description": "Przetrwane głody"
+          },
+          "cravings_total": {
+            "type": "integer",
+            "title": "Cravings Total"
+          },
+          "relapses": {
+            "type": "integer",
+            "title": "Relapses"
+          },
+          "money_saved": {
+            "type": "number",
+            "title": "Money Saved",
+            "description": "Zaoszczędzone w tym tygodniu (zł)"
+          },
+          "doses_avoided": {
+            "type": "integer",
+            "title": "Doses Avoided"
+          },
+          "missions_completed": {
+            "type": "integer",
+            "title": "Missions Completed"
+          },
+          "declarations": {
+            "type": "integer",
+            "title": "Declarations"
+          },
+          "xp_gained": {
+            "type": "integer",
+            "title": "Xp Gained"
+          },
+          "top_trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trigger"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Najczęstszy wyzwalacz"
+          },
+          "top_trigger_count": {
+            "type": "integer",
+            "title": "Top Trigger Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "week_end",
+          "cravings_survived",
+          "cravings_total",
+          "relapses",
+          "money_saved",
+          "doses_avoided",
+          "missions_completed",
+          "declarations",
+          "xp_gained",
+          "top_trigger",
+          "top_trigger_count"
+        ],
+        "title": "WeekMetrics"
+      },
+      "WeeklyMissionsOut": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UserMissionOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "items"
+        ],
+        "title": "WeeklyMissionsOut"
+      },
+      "WeeklySummaryOut": {
+        "properties": {
+          "is_complete": {
+            "type": "boolean",
+            "title": "Is Complete",
+            "description": "False dla tygodnia, który jeszcze trwa"
+          },
+          "current": {
+            "$ref": "#/components/schemas/WeekMetrics"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/WeekMetrics"
+          },
+          "change": {
+            "$ref": "#/components/schemas/WeekChange"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_complete",
+          "current",
+          "previous",
+          "change"
+        ],
+        "title": "WeeklySummaryOut"
+      },
+      "XpEventOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/XpSource"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "amount",
+          "day",
+          "created_at"
+        ],
+        "title": "XpEventOut"
+      },
+      "XpRuleOut": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/XpSource"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "daily_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "description",
+          "amount",
+          "daily_limit"
+        ],
+        "title": "XpRuleOut"
+      },
+      "XpSource": {
+        "type": "string",
+        "enum": [
+          "declaration",
+          "mission",
+          "craving_survived",
+          "week_survived",
+          "relapse_reflection"
+        ],
+        "title": "XpSource"
+      }
+    },
+    "securitySchemes": {
+      "OAuth2PasswordBearer": {
+        "type": "oauth2",
+        "description": "Token dostępowy z `POST /auth/login` lub `POST /auth/token`.",
+        "flows": {
+          "password": {
+            "scopes": {},
+            "tokenUrl": "auth/token"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Autoryzacja",
+      "description": "Rejestracja, logowanie i odświeżanie tokenów (JWT)."
+    },
+    {
+      "name": "Konto",
+      "description": "Profil i ustawienia zalogowanego użytkownika."
+    },
+    {
+      "name": "Onboarding",
+      "description": "Jednorazowa konfiguracja początkowa."
+    },
+    {
+      "name": "Używki",
+      "description": "Odstawiane używki, ich liczniki i rejestr wpadek."
+    },
+    {
+      "name": "Cel oszczędnościowy",
+      "description": "Opcjonalny cel, np. „słuchawki - 400 zł”."
+    },
+    {
+      "name": "Ekran główny",
+      "description": "Zbiorcze dane dashboardu."
+    },
+    {
+      "name": "SOS i dziennik głodów",
+      "description": "Przycisk SOS i prywatny dziennik."
+    },
+    {
+      "name": "Misje",
+      "description": "Misje dnia (losowe) i misje tygodniowe."
+    },
+    {
+      "name": "Grywalizacja",
+      "description": "Deklaracja dzienna, passa, XP, poziomy, żetony i odznaki."
+    },
+    {
+      "name": "Podsumowania",
+      "description": "Podsumowanie tygodnia."
+    },
+    {
+      "name": "System",
+      "description": "Diagnostyka."
+    }
+  ]
+}

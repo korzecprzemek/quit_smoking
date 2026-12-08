@@ -47,7 +47,7 @@ describe("GameShell", () => {
 
     act(() => vi.advanceTimersByTime(2000));
     expect(onComplete).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/counted toward today/i)).toBeTruthy();
+    expect(screen.getByText(/zaliczone. graj dalej/i)).toBeTruthy();
   });
 
   it("keeps the game on screen after the minute is up", () => {
@@ -68,7 +68,7 @@ describe("GameShell", () => {
 
     act(() => vi.advanceTimersByTime(6000));
     // "Quit early" is replaced by the side button once the game counted.
-    expect(screen.queryByRole("button", { name: /quit early/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /zakończ wcześniej/i })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
@@ -76,7 +76,7 @@ describe("GameShell", () => {
   it("does not count the game when the player quits early", () => {
     const { onComplete, onBack, unmount } = renderShell();
 
-    fireEvent.click(screen.getByRole("button", { name: /quit early/i }));
+    fireEvent.click(screen.getByRole("button", { name: /zakończ wcześniej/i }));
     expect(onBack).toHaveBeenCalledTimes(1);
 
     unmount(); // what navigating away does

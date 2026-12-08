@@ -1,16 +1,15 @@
-// The home-screen entry point to the craving flow. The log itself is
-// saved by App; this card only shows the weekly count and starts the flow.
-function CravingCard({ resistedThisWeek, onStart }) {
+// The home-screen entry point to the SOS flow.
+function CravingCard({ cravingsSurvived, onStart }) {
   return (
     <section className="card craving-card">
-      <h2>Craving?</h2>
+      <h2>Masz ochotę?</h2>
 
-      <button type="button" className="btn-lg" onClick={onStart}>
-        Get help now
+      <button type="button" className="btn-lg btn-sos" onClick={onStart}>
+        SOS – pomóż mi teraz
       </button>
 
       <p className="muted">
-        Cravings resisted this week: <strong>{resistedThisWeek}</strong>
+        Pokonane głody: <strong>{cravingsSurvived}</strong>
       </p>
     </section>
   );

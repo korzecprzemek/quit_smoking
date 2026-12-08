@@ -12,22 +12,22 @@ import MemoryGame from "../components/games/MemoryGame";
 export const GAMES = [
   {
     id: "breathing",
-    title: "Breathing",
-    description: "Slow, paced breaths to calm a craving.",
+    title: "Oddychanie",
+    description: "Spokojne, miarowe oddechy na uspokojenie głodu.",
     icon: Wind,
     component: BreathingGame,
   },
   {
     id: "bubbles",
-    title: "Bubble pop",
-    description: "Pop bubbles as they float up.",
+    title: "Bańki",
+    description: "Przebijaj unoszące się bańki.",
     icon: Sparkles,
     component: BubbleGame,
   },
   {
     id: "memory",
-    title: "Memory match",
-    description: "Find the matching pairs.",
+    title: "Memory",
+    description: "Znajdź pasujące pary.",
     icon: Brain,
     component: MemoryGame,
   },

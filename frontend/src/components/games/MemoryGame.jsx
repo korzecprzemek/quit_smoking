@@ -56,7 +56,7 @@ function MemoryGame() {
 
   return (
     <>
-      <p className="muted">Find the matching pairs. Take your time.</p>
+      <p className="muted">Znajdź pasujące pary. Nie spiesz się.</p>
 
       <div className="memory-grid">
         {cards.map((card, index) => {
@@ -68,7 +68,7 @@ function MemoryGame() {
               type="button"
               className={`memory-card${isOpen ? " is-open" : ""}`}
               // A hidden card must not reveal its symbol to screen readers either.
-              aria-label={isOpen ? card.symbol : "Hidden card"}
+              aria-label={isOpen ? card.symbol : "Zakryta karta"}
               disabled={card.matched}
               onClick={() => flip(index)}
             >
