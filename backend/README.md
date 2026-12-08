@@ -127,3 +127,67 @@ w `rules.py`):
 * Wdrożenia/CI (GitHub Actions) – wymagane w harmonogramie projektu, ale poza zakresem tego etapu.
 * Migracje zostały sprawdzone na SQLite i jako SQL dla PostgreSQL (tryb offline); pełny przebieg
   na żywym Postgresie uruchomi `docker compose up --build`.
+
+## Panel administratora
+
+Administrator loguje się przez zwykły ekran logowania i trafia bezpośrednio pod `/admin`,
+bez onboardingu. Panel zawiera statystyki aplikacji, wyszukiwanie i stronicowanie kont,
+filtry statusu oraz podgląd postępów: poziom, XP, passę, odznaki, misje, przetrwane głody,
+oszczędności i liczniki abstynencji. Nie udostępnia prywatnych notatek, powodów rzucania,
+refleksji ani haseł. Jest tylko do odczytu; oglądanie konta nie przyznaje nagród.
+XP, odznaki i misje pokazują zapisany stan, a abstynencja i oszczędności są wyliczane na teraz.
+„Ostatni dzień passy” nie jest datą ostatniego logowania (może uwzględniać zamrożenia).
+
+Po przebudowaniu backendu migracja `0002` doda rolę (wszystkie istniejące konta pozostają
+zwykłymi kontami). Zarejestruj konto administratora przez aplikację, a potem nadaj rolę:
+
+```bash
+docker compose exec backend python -m app.admin twoj@email.pl
+```
+
+Wyloguj się i zaloguj ponownie. Nie ma domyślnego hasła ani automatycznego administratora.
+Rolę można też odebrać:
+
+```bash
+docker compose exec backend python -m app.admin twoj@email.pl --revoke
+```
+
+Lokalnie: `uv run python -m app.admin twoj@email.pl` (po `uv run alembic upgrade head`).
+Publiczne endpointy rejestracji i edycji profilu nie pozwalają zmieniać roli.
+Każde żądanie `/admin/*` sprawdza uprawnienia w bazie; zwykłe konto otrzymuje `403`.
+
+## Logowanie przez passkey
+
+Po zalogowaniu otwórz **Ustawienia → Klucze dostępu (passkey)**. Administrator znajdzie
+link **Klucze dostępu** w nagłówku panelu. Podaj nazwę klucza, potwierdź hasłem konta
+oraz wykonaj polecenie przeglądarki (Touch ID, PIN, telefon albo klucz bezpieczeństwa).
+Przy następnym logowaniu wybierz **Zaloguj przez passkey**, bez wpisywania e-maila.
+Można dodać do 10 kluczy, zmieniać ich nazwy i usuwać je. Hasło nadal działa;
+usunięcie passkey nie wylogowuje już istniejących sesji JWT. Usunięcie konta usuwa również klucze.
+
+Lokalnie otwieraj **http://localhost:5173**. Domyślna konfiguracja nie obejmuje adresu
+`127.0.0.1`, adresu IP w sieci ani innego portu Vite. Gdy port 5173 jest zajęty,
+zwolnij go zamiast korzystać z automatycznie wybranego portu 5174.
+W produkcji frontend musi korzystać z HTTPS. Ustaw w środowisku backendu
+(w Docker Compose: w pliku `.env` w katalogu projektu):
+
+```dotenv
+WEBAUTHN_RP_ID=app.example.com
+WEBAUTHN_RP_NAME=Puffless
+WEBAUTHN_ORIGINS=["https://app.example.com"]
+```
+
+RP ID to domena bez protokołu, ścieżki i portu; origins to dokładne adresy frontendu
+z protokołem i ewentualnym portem. Klucze są związane z RP ID — klucze utworzone na
+localhost nie zadziałają po przeniesieniu na inną domenę. Nie wyliczamy zaufanej domeny
+z nagłówka Host przesłanego przez klienta.
+
+Po aktualizacji uruchom `docker compose up --build -d` i `npm install` we frontendzie.
+Migracja `0003` dodaje tabele kluczy i wyzwań; nie zmienia dotychczasowych haseł ani ról.
+Bez Dockera: `uv sync`, `uv run alembic upgrade head`.
+
+Backend używa `webauthn`, a przeglądarka `@simplewebauthn/browser`. Weryfikowane są
+podpis, challenge, origin, RP ID, obecność i weryfikacja użytkownika oraz licznik podpisów.
+Wyzwania są przechowywane w bazie, ważne 5 minut i zużywane atomowo, również przy błędnej
+odpowiedzi. Rejestracja klucza jest związana z zalogowanym kontem i wymaga potwierdzenia hasła.
+Prywatny klucz ani dane biometryczne nie są przesyłane do backendu.

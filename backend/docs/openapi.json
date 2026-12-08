@@ -6,6 +6,206 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/admin/overview": {
+      "get": {
+        "tags": [
+          "Administracja"
+        ],
+        "summary": "Overview",
+        "operationId": "overview_admin_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wymagane konto administratora"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "tags": [
+          "Administracja"
+        ],
+        "summary": "Users",
+        "operationId": "users_admin_users_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "onboarded",
+                "pending",
+                "admin"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUsersOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wymagane konto administratora"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{user_id}": {
+      "get": {
+        "tags": [
+          "Administracja"
+        ],
+        "summary": "User Detail",
+        "operationId": "user_detail_admin_users__user_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak lub nieprawidłowy token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wymagane konto administratora"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/register": {
       "post": {
         "tags": [
@@ -446,6 +646,285 @@
             "OAuth2PasswordBearer": []
           }
         ]
+      }
+    },
+    "/auth/passkeys": {
+      "get": {
+        "tags": [
+          "Passkey"
+        ],
+        "summary": "Moje klucze dostępu",
+        "operationId": "list_passkeys_auth_passkeys_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PasskeyOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Passkeys Auth Passkeys Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/passkeys/register/options": {
+      "post": {
+        "tags": [
+          "Passkey"
+        ],
+        "summary": "Register Options",
+        "operationId": "register_options_auth_passkeys_register_options_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CeremonyOptions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/passkeys/register/verify": {
+      "post": {
+        "tags": [
+          "Passkey"
+        ],
+        "summary": "Register Verify",
+        "operationId": "register_verify_auth_passkeys_register_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationFinish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/passkeys/login/options": {
+      "post": {
+        "tags": [
+          "Passkey"
+        ],
+        "summary": "Login Options",
+        "operationId": "login_options_auth_passkeys_login_options_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CeremonyOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/passkeys/login/verify": {
+      "post": {
+        "tags": [
+          "Passkey"
+        ],
+        "summary": "Login Verify",
+        "operationId": "login_verify_auth_passkeys_login_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CeremonyResponse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/passkeys/{key_id}": {
+      "patch": {
+        "tags": [
+          "Passkey"
+        ],
+        "summary": "Rename Passkey",
+        "operationId": "rename_passkey_auth_passkeys__key_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Key Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Passkey"
+        ],
+        "summary": "Delete Passkey",
+        "operationId": "delete_passkey_auth_passkeys__key_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Key Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/substances": {
@@ -2234,6 +2713,304 @@
   },
   "components": {
     "schemas": {
+      "AdminOverview": {
+        "properties": {
+          "users": {
+            "type": "integer",
+            "title": "Users"
+          },
+          "onboarded": {
+            "type": "integer",
+            "title": "Onboarded"
+          },
+          "administrators": {
+            "type": "integer",
+            "title": "Administrators"
+          },
+          "substances": {
+            "type": "integer",
+            "title": "Substances"
+          },
+          "cravings_survived": {
+            "type": "integer",
+            "title": "Cravings Survived"
+          }
+        },
+        "type": "object",
+        "required": [
+          "users",
+          "onboarded",
+          "administrators",
+          "substances",
+          "cravings_survived"
+        ],
+        "title": "AdminOverview"
+      },
+      "AdminSubstanceOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "abstinence_days": {
+            "type": "integer",
+            "title": "Abstinence Days"
+          },
+          "best_days": {
+            "type": "integer",
+            "title": "Best Days"
+          },
+          "money_saved": {
+            "type": "number",
+            "title": "Money Saved"
+          },
+          "relapses": {
+            "type": "integer",
+            "title": "Relapses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "abstinence_days",
+          "best_days",
+          "money_saved",
+          "relapses"
+        ],
+        "title": "AdminSubstanceOut"
+      },
+      "AdminUserDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin"
+          },
+          "onboarding_completed": {
+            "type": "boolean",
+            "title": "Onboarding Completed"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "xp": {
+            "type": "integer",
+            "title": "Xp"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "streak_current": {
+            "type": "integer",
+            "title": "Streak Current"
+          },
+          "streak_best": {
+            "type": "integer",
+            "title": "Streak Best"
+          },
+          "last_streak_activity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Streak Activity"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "badges": {
+            "type": "integer",
+            "title": "Badges"
+          },
+          "completed_missions": {
+            "type": "integer",
+            "title": "Completed Missions"
+          },
+          "cravings_survived": {
+            "type": "integer",
+            "title": "Cravings Survived"
+          },
+          "money_saved": {
+            "type": "number",
+            "title": "Money Saved"
+          },
+          "substances": {
+            "items": {
+              "$ref": "#/components/schemas/AdminSubstanceOut"
+            },
+            "type": "array",
+            "title": "Substances"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "is_admin",
+          "onboarding_completed",
+          "created_at",
+          "xp",
+          "level",
+          "streak_current",
+          "streak_best",
+          "last_streak_activity",
+          "timezone",
+          "tokens",
+          "badges",
+          "completed_missions",
+          "cravings_survived",
+          "money_saved",
+          "substances"
+        ],
+        "title": "AdminUserDetail"
+      },
+      "AdminUserOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin"
+          },
+          "onboarding_completed": {
+            "type": "boolean",
+            "title": "Onboarding Completed"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "xp": {
+            "type": "integer",
+            "title": "Xp"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "streak_current": {
+            "type": "integer",
+            "title": "Streak Current"
+          },
+          "streak_best": {
+            "type": "integer",
+            "title": "Streak Best"
+          },
+          "last_streak_activity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Streak Activity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "is_admin",
+          "onboarding_completed",
+          "created_at",
+          "xp",
+          "level",
+          "streak_current",
+          "streak_best",
+          "last_streak_activity"
+        ],
+        "title": "AdminUserOut"
+      },
+      "AdminUsersOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUserOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "AdminUsersOut"
+      },
       "BadgeCategory": {
         "type": "string",
         "enum": [
@@ -2427,6 +3204,46 @@
           "password"
         ],
         "title": "Body_login_form_auth_token_post"
+      },
+      "CeremonyOptions": {
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "title": "Challenge Id"
+          },
+          "public_key": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Public Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "public_key"
+        ],
+        "title": "CeremonyOptions"
+      },
+      "CeremonyResponse": {
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Challenge Id"
+          },
+          "credential": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Credential"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "credential"
+        ],
+        "title": "CeremonyResponse"
       },
       "CravingIn": {
         "properties": {
@@ -3346,6 +4163,60 @@
         ],
         "title": "Page[XpEventOut]"
       },
+      "PasskeyName": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PasskeyName"
+      },
+      "PasskeyOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "id",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "PasskeyOut"
+      },
       "PasswordChange": {
         "properties": {
           "current_password": {
@@ -3447,6 +4318,49 @@
             "password": "mocneHaslo123"
           }
         ]
+      },
+      "RegistrationFinish": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "challenge_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Challenge Id"
+          },
+          "credential": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Credential"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "challenge_id",
+          "credential"
+        ],
+        "title": "RegistrationFinish"
+      },
+      "RegistrationStart": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password"
+        ],
+        "title": "RegistrationStart"
       },
       "RelapseIn": {
         "properties": {
@@ -4280,6 +5194,10 @@
       },
       "UserOut": {
         "properties": {
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin"
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -4331,6 +5249,7 @@
         },
         "type": "object",
         "required": [
+          "is_admin",
           "id",
           "email",
           "display_name",

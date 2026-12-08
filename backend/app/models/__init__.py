@@ -9,10 +9,13 @@ from app.models.gamification import (
 )
 from app.models.goal import SavingsGoal
 from app.models.mission import MissionDefinition, UserMission
+from app.models.passkey import Passkey, PasskeyChallenge
 from app.models.substance import Relapse, Substance
 from app.models.user import User
 
 __all__ = [
+    "Passkey",
+    "PasskeyChallenge",
     "Craving",
     "DailyDeclaration",
     "MissionDefinition",

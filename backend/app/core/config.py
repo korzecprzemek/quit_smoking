@@ -22,6 +22,9 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:5173"]
     seed_on_startup: bool = True
+    webauthn_rp_id: str = "localhost"
+    webauthn_rp_name: str = "Puffless"
+    webauthn_origins: list[str] = ["http://localhost:5173"]
 
     @model_validator(mode="after")
     def _require_real_secret_in_production(self) -> "Settings":

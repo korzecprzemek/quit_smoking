@@ -12,6 +12,7 @@ def check_timezone(value: str | None) -> str | None:
 
 
 class UserOut(BaseModel):
+    is_admin: bool
     id: int
     email: EmailStr
     display_name: str | None

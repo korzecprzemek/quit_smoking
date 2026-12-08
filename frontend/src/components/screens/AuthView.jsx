@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { passkeysSupported } from "../../services/passkeys";
 
 // Login and registration share one form; `mode` decides the extra field,
 // the texts and where the switch link points.
-function AuthView({ mode, onSubmit }) {
+function AuthView({ mode, onSubmit, onPasskeyLogin }) {
   const isRegister = mode === "register";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,6 +20,18 @@ function AuthView({ mode, onSubmit }) {
       await onSubmit(email.trim(), password, displayName.trim());
     } catch (submitError) {
       setError(submitError.message);
+      setBusy(false);
+    }
+  }
+
+  async function handlePasskey() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onPasskeyLogin();
+    } catch (loginError) {
+      setError(loginError.message);
+    } finally {
       setBusy(false);
     }
   }
@@ -84,6 +97,15 @@ function AuthView({ mode, onSubmit }) {
         <button type="submit" className="btn-lg" disabled={busy}>
           {busy ? "Chwileczkę…" : isRegister ? "Załóż konto" : "Zaloguj się"}
         </button>
+
+        {!isRegister && <>
+          <button type="button" className="btn-lg btn-secondary" disabled={busy || !passkeysSupported()} onClick={handlePasskey}>
+            Zaloguj przez passkey
+          </button>
+          <small className="muted">{passkeysSupported()
+            ? "Użyj wcześniej dodanego klucza — bez wpisywania e-maila i hasła."
+            : "Passkey wymaga obsługiwanej przeglądarki i HTTPS lub localhost."}</small>
+        </>}
 
         <p className="muted center">
           {isRegister ? "Masz już konto? " : "Nie masz konta? "}

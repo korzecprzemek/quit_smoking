@@ -1,5 +1,6 @@
 import { Bell, LogOut, Palette, Pencil, PiggyBank, Plus, ShieldCheck, UserRound } from "lucide-react";
 import { useState } from "react";
+import PasskeySettings from "../PasskeySettings";
 import PageHeader from "../PageHeader";
 import SubstanceFields from "../SubstanceFields";
 import SubstanceIcon from "../SubstanceIcon";
@@ -485,6 +486,8 @@ function SettingsView({ user, dashboard, theme, run, onThemeChange, onLogout }) 
     <main className="App">
       <div className="page">
         <PageHeader title="Ustawienia" />
+
+        <PasskeySettings />
 
         <SubstancesSection substances={dashboard.substances} run={run} />
 

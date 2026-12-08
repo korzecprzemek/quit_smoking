@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from sqlalchemy import Date, Integer, String, Time
+from sqlalchemy import Boolean, Date, Integer, String, Time, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.clock import utcnow
@@ -15,6 +15,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     display_name: Mapped[str | None] = mapped_column(String(80))
+    webauthn_user_handle: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # IANA zone; decides where "today" starts for streaks, missions and limits.
     timezone: Mapped[str] = mapped_column(String(64), default="Europe/Warsaw")
     notification_time: Mapped[time | None] = mapped_column(Time)

@@ -168,3 +168,23 @@ export const buyFreeze = () => request("/streak/freezes", { method: "POST" });
 export const getBadges = () => request("/badges");
 export const getWeeklySummary = (weekStart) =>
   request(`/summaries/weekly${weekStart ? `?week_start=${weekStart}` : ""}`);
+
+// Administration (the server checks the role on every request).
+export const getAdminOverview = () => request("/admin/overview");
+export const getAdminUsers = (params) => request(`/admin/users?${new URLSearchParams(params)}`);
+export const getAdminUser = (id) => request(`/admin/users/${id}`);
+
+// Passkeys
+export const getPasskeys = () => request("/auth/passkeys");
+export const getPasskeyRegistrationOptions = (currentPassword) =>
+  request("/auth/passkeys/register/options", { method: "POST", body: { current_password: currentPassword } });
+export const verifyPasskeyRegistration = (body) =>
+  request("/auth/passkeys/register/verify", { method: "POST", body });
+export const getPasskeyLoginOptions = () =>
+  request("/auth/passkeys/login/options", { method: "POST", auth: false });
+export async function verifyPasskeyLogin(body) {
+  const tokens = await request("/auth/passkeys/login/verify", { method: "POST", body, auth: false });
+  return saveSession(tokens);
+}
+export const renamePasskey = (id, name) => request(`/auth/passkeys/${id}`, { method: "PATCH", body: { name } });
+export const deletePasskey = (id) => request(`/auth/passkeys/${id}`, { method: "DELETE" });

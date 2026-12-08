@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
+import PasskeySettings from "./components/PasskeySettings";
+import { loginWithPasskey } from "./services/passkeys";
+import AdminView from "./components/screens/AdminView";
 import Toasts from "./components/Toasts";
 import AuthView from "./components/screens/AuthView";
 import BadgesView from "./components/screens/BadgesView";
@@ -22,7 +25,7 @@ let nextToastId = 1;
 // Everything the logged-in screens need. Before onboarding only the user.
 async function loadAppData() {
   const me = await api.getMe();
-  if (!me.onboarding_completed) return { me, dash: null, today: null };
+  if (me.is_admin || !me.onboarding_completed) return { me, dash: null, today: null };
   const [dash, today] = await Promise.all([api.getDashboard(), api.getTodayMissions()]);
   return { me, dash, today };
 }
@@ -125,6 +128,11 @@ function App() {
     navigate("/");
   }
 
+  async function handlePasskeyLogin() {
+    setSession(await loginWithPasskey());
+    navigate("/");
+  }
+
   async function handleRegister(email, password, displayName) {
     setSession(await api.register(email, password, displayName));
     navigate("/");
@@ -161,7 +169,7 @@ function App() {
     return (
       <>
         <Routes>
-          <Route path="/login" element={<AuthView mode="login" onSubmit={handleLogin} />} />
+          <Route path="/login" element={<AuthView mode="login" onSubmit={handleLogin} onPasskeyLogin={handlePasskeyLogin} />} />
           <Route
             path="/register"
             element={<AuthView mode="register" onSubmit={handleRegister} />}
@@ -173,7 +181,7 @@ function App() {
     );
   }
 
-  if (!user || (user.onboarding_completed && (!dashboard || !missions))) {
+  if (!user || (!user.is_admin && user.onboarding_completed && (!dashboard || !missions))) {
     return (
       <main className="center-screen">
         {loadError ? (
@@ -191,6 +199,16 @@ function App() {
           <p className="muted">Wczytywanie…</p>
         )}
       </main>
+    );
+  }
+
+  if (user.is_admin) {
+    return (
+      <Routes>
+        <Route path="/admin" element={<AdminView user={user} onLogout={handleLogout} />} />
+        <Route path="/passkeys" element={<PasskeySettings standalone />} />
+        <Route path="*" element={<Navigate to="/admin" replace />} />
+      </Routes>
     );
   }
 
@@ -254,6 +272,7 @@ function App() {
           path="/games/:gameId"
           element={<GamePage onComplete={handleGameComplete} />}
         />
+        <Route path="/passkeys" element={<PasskeySettings standalone />} />
         <Route path="/badges" element={<BadgesView substances={substances} />} />
         <Route path="/journal" element={<JournalView substances={substances} />} />
         <Route path="/summary" element={<SummaryView />} />

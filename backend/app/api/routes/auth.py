@@ -20,7 +20,7 @@ router = APIRouter(prefix="/auth", tags=["Autoryzacja"])
 _BAD_CREDENTIALS = "Nieprawidłowy e-mail lub hasło"
 
 
-def _token_pair(user: User) -> TokenPair:
+def token_pair(user: User) -> TokenPair:
     return TokenPair(
         access_token=create_token(user.id, "access"),
         refresh_token=create_token(user.id, "refresh"),
@@ -73,7 +73,7 @@ def register(body: RegisterIn, db: DbSession):
 )
 def login(body: LoginIn, db: DbSession):
     """Zwraca parę tokenów JWT: krótkotrwały `access_token` i `refresh_token`."""
-    return _token_pair(_authenticate(db, body.email, body.password))
+    return token_pair(_authenticate(db, body.email, body.password))
 
 
 @router.post(
@@ -87,7 +87,7 @@ def login_form(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSess
 
     Służy przyciskowi **Authorize** w Swaggerze: w polu `username` wpisz adres e-mail.
     """
-    return _token_pair(_authenticate(db, form.username, form.password))
+    return token_pair(_authenticate(db, form.username, form.password))
 
 
 @router.post(
@@ -103,4 +103,4 @@ def refresh(body: RefreshIn, db: DbSession):
     user = db.get(User, user_id)
     if user is None:
         raise AuthError("Użytkownik nie istnieje", code="invalid_token")
-    return _token_pair(user)
+    return token_pair(user)

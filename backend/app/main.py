@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from app.api.deps import DbSession
 from app.api.routes import (
+    admin,
     auth,
     cravings,
     dashboard,
@@ -14,6 +15,7 @@ from app.api.routes import (
     goal,
     missions,
     onboarding,
+    passkeys,
     substances,
     summaries,
     users,
@@ -112,9 +114,11 @@ def create_app() -> FastAPI:
         )
 
     for module in (
+        admin,
         auth,
         users,
         onboarding,
+        passkeys,
         substances,
         goal,
         dashboard,
